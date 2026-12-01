@@ -1,176 +1,235 @@
 import * as THREE from 'three';
 
 // Procedural low-poly cel-shaded cartoon street at sunset.
-// No external model files. Triangle budget ~15k, far under 50k.
+// No external model files. Ink outlines via inverted-hull back faces.
+
+const INK = 0x170B26;
 
 export function createShopScene(canvas, opts = {}) {
   const reduced = !!opts.reduced;
   let renderer;
   try {
-    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
   } catch (e) {
     return null;
   }
   if (!renderer.getContext()) return null;
 
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-  renderer.shadowMap.enabled = false;
 
   const scene = new THREE.Scene();
-  scene.background = null;
-  scene.fog = new THREE.Fog(0x5B2A86, 40, 120);
 
-  const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 300);
-  camera.position.set(0, 6, 22);
-  camera.lookAt(0, 3, 0);
+  const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 400);
+  camera.position.set(0, 6, 26);
+  camera.lookAt(0, 4, 0);
 
   // Sunset lighting
-  const sun = new THREE.DirectionalLight(0xFF7A1A, 1.4);
+  const sun = new THREE.DirectionalLight(0xFF7A1A, 1.5);
   sun.position.set(-12, 10, 8);
   scene.add(sun);
   const rim = new THREE.DirectionalLight(0xFF3D81, 0.6);
   rim.position.set(10, 6, -10);
   scene.add(rim);
-  const fill = new THREE.AmbientLight(0xFFC93C, 0.55);
+  const fill = new THREE.AmbientLight(0xFFC93C, 0.65);
   scene.add(fill);
 
-  const mat = (color) => new THREE.MeshToonMaterial({
-    color,
-    gradientMap: (() => {
-      const c = new Uint8Array([80, 160, 255]);
-      const t = new THREE.DataTexture(c, 3, 1, THREE.RedFormat);
-      t.needsUpdate = true;
-      return t;
-    })(),
-  });
+  // Cel-shade gradient map
+  const ramp = new THREE.DataTexture(new Uint8Array([90, 170, 255]), 3, 1, THREE.RedFormat);
+  ramp.needsUpdate = true;
+  const mat = (color) => new THREE.MeshToonMaterial({ color, gradientMap: ramp });
+  const outlineMat = new THREE.MeshBasicMaterial({ color: INK, side: THREE.BackSide });
 
-  const g = new THREE.Group();
-  scene.add(g);
+  // Outliner: adds an inverted-hull ink shell around a mesh
+  const outlined = (mesh, scale = 1.05) => {
+    const shell = new THREE.Mesh(mesh.geometry, outlineMat);
+    shell.scale.setScalar(scale);
+    mesh.add(shell);
+    return mesh;
+  };
 
-  // Ground road
-  const road = new THREE.Mesh(new THREE.BoxGeometry(80, 1, 60), mat(0x2B0F4C));
-  road.position.y = -0.5;
-  g.add(road);
-  // Dashed centre line
-  for (let i = -6; i <= 6; i++) {
-    const dash = new THREE.Mesh(new THREE.BoxGeometry(2, 0.1, 1.4), mat(0xFFF3DC));
-    dash.position.set(i * 5, 0.06, 6);
-    g.add(dash);
+  /* ---- Backdrop plane: sunset sky, striped retro sun, palm silhouettes ---- */
+  function makeSkyTexture() {
+    const c = document.createElement('canvas');
+    c.width = 2048; c.height = 1024;
+    const x = c.getContext('2d');
+    const grad = x.createLinearGradient(0, 0, 0, 1024);
+    grad.addColorStop(0, '#2B0F4C');
+    grad.addColorStop(0.45, '#5B2A86');
+    grad.addColorStop(0.72, '#FF3D81');
+    grad.addColorStop(1, '#FF7A1A');
+    x.fillStyle = grad;
+    x.fillRect(0, 0, 2048, 1024);
+    // Striped retro sun
+    const sx = 1024, sy = 610, r = 200;
+    x.save();
+    x.beginPath(); x.arc(sx, sy, r, 0, Math.PI * 2); x.clip();
+    x.fillStyle = '#FFC93C';
+    x.fillRect(sx - r, sy - r, r * 2, r * 2);
+    x.fillStyle = '#FF7A1A';
+    for (let i = 0; i < 5; i++) {
+      x.fillRect(sx - r, sy + 20 + i * 38, r * 2, 16 + i * 4);
+    }
+    x.restore();
+    x.lineWidth = 14;
+    x.strokeStyle = '#170B26';
+    x.beginPath(); x.arc(sx, sy, r, 0, Math.PI * 2); x.stroke();
+    // Palm silhouettes
+    x.fillStyle = '#170B26';
+    x.strokeStyle = '#170B26';
+    const palm = (px, py, s, flip) => {
+      x.save();
+      x.translate(px, py);
+      x.scale(flip ? -s : s, s);
+      x.lineWidth = 26;
+      x.lineCap = 'round';
+      x.beginPath(); x.moveTo(0, 0); x.quadraticCurveTo(30, -160, 10, -300); x.stroke();
+      x.lineCap = 'butt';
+      for (const [dx, dy] of [[-150, -60], [-120, -130], [-40, -180], [60, -170], [130, -110], [160, -40]]) {
+        x.beginPath();
+        x.moveTo(10, -300);
+        x.quadraticCurveTo(dx * 0.7, -300 + dy * 0.7, dx, -300 + dy + 40);
+        x.quadraticCurveTo(dx * 0.55, -300 + dy * 0.55 + 30, 10, -288);
+        x.fill();
+      }
+      x.restore();
+    };
+    palm(300, 900, 1.1, false);
+    palm(1780, 920, 0.95, true);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+  const sky = new THREE.Mesh(
+    new THREE.PlaneGeometry(300, 150),
+    new THREE.MeshBasicMaterial({ map: makeSkyTexture() })
+  );
+  sky.position.set(0, 40, -80);
+  scene.add(sky);
+
+  /* ---- Ground: cream pavement + lagoon road strip ---- */
+  const ground = outlined(new THREE.Mesh(new THREE.BoxGeometry(160, 2, 80), mat(0xFFF3DC)), 1.005);
+  ground.position.y = -1;
+  scene.add(ground);
+  const road = new THREE.Mesh(new THREE.BoxGeometry(160, 0.3, 10), mat(0x00C9A7));
+  road.position.set(0, 0.1, 12);
+  scene.add(road);
+  for (let i = -8; i <= 8; i++) {
+    const dash = new THREE.Mesh(new THREE.BoxGeometry(3, 0.12, 1), mat(0xFFF3DC));
+    dash.position.set(i * 9, 0.28, 12);
+    scene.add(dash);
   }
 
-  // The hero shop
+  /* ---- The hero shop ---- */
   const shop = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.BoxGeometry(7, 5, 5), mat(0xFFC93C));
+  const body = outlined(new THREE.Mesh(new THREE.BoxGeometry(7, 5, 5), mat(0xFFC93C)));
   body.position.y = 2.5;
   shop.add(body);
-  const roof = new THREE.Mesh(new THREE.BoxGeometry(7.6, 0.5, 5.6), mat(0x170B26));
-  roof.position.y = 5.2;
+  const roof = outlined(new THREE.Mesh(new THREE.BoxGeometry(7.8, 0.6, 5.8), mat(0x170B26)), 1.08);
+  roof.position.y = 5.3;
   shop.add(roof);
-  // Awning (striped via two-tone slabs)
+  // Striped awning
   for (let i = 0; i < 5; i++) {
-    const stripe = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.25, 2.4), mat(i % 2 ? 0xFF3D81 : 0xFFF3DC));
-    stripe.position.set(-2.8 + i * 1.4, 3.6, 3.2);
-    stripe.rotation.x = 0.4;
+    const stripe = outlined(new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.25, 2.6), mat(i % 2 ? 0xFF3D81 : 0xFFF3DC)), 1.12);
+    stripe.position.set(-2.8 + i * 1.4, 3.7, 3.3);
+    stripe.rotation.x = 0.42;
     shop.add(stripe);
   }
-  // Signboard
-  const sign = new THREE.Mesh(new THREE.BoxGeometry(5.4, 1.3, 0.3), mat(0x170B26));
-  sign.position.set(0, 4.6, 2.6);
-  shop.add(sign);
+  // Signboard with readable "YOUR SHOP" text
+  const signCanvas = document.createElement('canvas');
+  signCanvas.width = 512; signCanvas.height = 128;
+  const drawSign = () => {
+    const sx2 = signCanvas.getContext('2d');
+    sx2.fillStyle = '#170B26';
+    sx2.fillRect(0, 0, 512, 128);
+    sx2.fillStyle = '#FFC93C';
+    sx2.font = '700 72px "Bungee", "Arial Black", sans-serif';
+    sx2.textAlign = 'center';
+    sx2.textBaseline = 'middle';
+    sx2.fillText('YOUR SHOP', 256, 70);
+    signTex.needsUpdate = true;
+  };
+  const signTex = new THREE.CanvasTexture(signCanvas);
+  signTex.colorSpace = THREE.SRGBColorSpace;
+  drawSign();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(drawSign);
+  if (document.fonts && document.fonts.load) document.fonts.load('700 72px "Bungee"').then(drawSign).catch(() => {});
+  const signBoard = outlined(new THREE.Mesh(new THREE.BoxGeometry(5.6, 1.5, 0.3), mat(0x170B26)), 1.06);
+  signBoard.position.set(0, 4.6, 2.62);
+  shop.add(signBoard);
+  const signFace = new THREE.Mesh(new THREE.PlaneGeometry(5.3, 1.3), new THREE.MeshBasicMaterial({ map: signTex }));
+  signFace.position.set(0, 4.6, 2.82);
+  shop.add(signFace);
   // Window + door
-  const win = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.8, 0.2), mat(0x3FA9F5));
+  const win = outlined(new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.8, 0.2), mat(0x3FA9F5)), 1.15);
   win.position.set(-1.4, 1.6, 2.55);
   shop.add(win);
-  const door = new THREE.Mesh(new THREE.BoxGeometry(1.3, 2.4, 0.2), mat(0x00C9A7));
+  const door = outlined(new THREE.Mesh(new THREE.BoxGeometry(1.3, 2.4, 0.2), mat(0x00C9A7)), 1.12);
   door.position.set(1.6, 1.2, 2.55);
   shop.add(door);
   shop.position.set(0, 0, -2);
-  g.add(shop);
+  scene.add(shop);
 
-  // Neighbour buildings
-  const bColors = [0x5B2A86, 0xFF7A1A, 0x00C9A7, 0x3FA9F5];
-  const rand = mulberry(20190403);
-  for (let side = -1; side <= 1; side += 2) {
-    for (let i = 1; i <= 4; i++) {
-      const h = 4 + rand() * 9;
-      const b = new THREE.Mesh(new THREE.BoxGeometry(5 + rand() * 2, h, 5), mat(bColors[(i + (side > 0 ? 1 : 0)) % 4]));
-      b.position.set(side * (8 + i * 7), h / 2, -2 - rand() * 4);
-      g.add(b);
-      // Windows
-      const rows = Math.floor(h / 2.2);
-      for (let r = 0; r < rows; r++) {
-        const w = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1, 0.2), mat(0xFFC93C));
-        w.position.set(b.position.x + (rand() - 0.5) * 2, 1.4 + r * 2.2, b.position.z + 2.6);
-        g.add(w);
-      }
-    }
+  /* ---- Street lamps (no big flat side blocks) ---- */
+  for (const x of [-13, 13]) {
+    const pole = outlined(new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.2, 7, 8), mat(0x170B26)), 1.15);
+    pole.position.set(x, 3.5, 5);
+    scene.add(pole);
+    const bulb = outlined(new THREE.Mesh(new THREE.SphereGeometry(0.55, 12, 10), mat(0xFFC93C)), 1.12);
+    bulb.position.set(x, 7.3, 5);
+    scene.add(bulb);
   }
 
-  // Palm-ish street lamps
-  for (const x of [-14, 14]) {
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.2, 7, 6), mat(0x170B26));
-    pole.position.set(x, 3.5, 4);
-    g.add(pole);
-    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.6, 10, 8), mat(0xFFC93C));
-    bulb.position.set(x, 7.2, 4);
-    g.add(bulb);
-  }
-
-  // Capsule customers walking in
-  const walkers = [];
+  /* ---- Capsule customers walking to the door in a loop ---- */
   const walkerCols = [0xFF3D81, 0x3FA9F5, 0x00C9A7, 0xFF7A1A];
-  for (let i = 0; i < 6; i++) {
+  const walkers = [];
+  for (let i = 0; i < 4; i++) {
     const p = new THREE.Group();
-    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.35, 0.7, 4, 8), mat(walkerCols[i % 4]));
+    const torso = outlined(new THREE.Mesh(new THREE.CapsuleGeometry(0.35, 0.7, 4, 10), mat(walkerCols[i])), 1.14);
     torso.position.y = 1;
     p.add(torso);
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.3, 10, 8), mat(0xFFF3DC));
+    const head = outlined(new THREE.Mesh(new THREE.SphereGeometry(0.3, 12, 10), mat(0xFFF3DC)), 1.16);
     head.position.y = 1.85;
     p.add(head);
-    p.position.set(-24 - i * 4, 0, 2 + (i % 3) * 2.2);
-    p.userData = { speed: 1.2 + rand() * 0.8, lane: p.position.z };
-    g.add(p);
+    p.position.set(-22 - i * 5, 0, 3 + (i % 2) * 2.5);
+    p.userData = { speed: 1.6 + i * 0.25, startX: -22 - i * 5 };
+    scene.add(p);
     walkers.push(p);
   }
 
-  // Giant map pin, dropped on load
+  /* ---- Giant map pin ---- */
   const pin = new THREE.Group();
-  const pinBody = new THREE.Mesh(new THREE.SphereGeometry(1.5, 16, 12), mat(0xFF3D81));
-  const pinTip = new THREE.Mesh(new THREE.ConeGeometry(0.9, 2.2, 12), mat(0xFF3D81));
+  const pinBody = outlined(new THREE.Mesh(new THREE.SphereGeometry(1.5, 20, 14), mat(0xFF3D81)), 1.07);
+  pinBody.position.y = 0.3;
+  const pinTip = outlined(new THREE.Mesh(new THREE.ConeGeometry(0.9, 2.2, 14), mat(0xFF3D81)), 1.07);
   pinTip.rotation.x = Math.PI;
   pinTip.position.y = -1.6;
-  pinBody.position.y = 0.3;
-  const pinDot = new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 8), mat(0xFFF3DC));
+  const pinDot = outlined(new THREE.Mesh(new THREE.SphereGeometry(0.55, 12, 10), mat(0xFFF3DC)), 1.12);
   pinDot.position.set(0, 0.3, 1.1);
   pin.add(pinBody, pinTip, pinDot);
-  pin.position.set(0, 26, -2);
-  pin.rotation.z = -0.2;
-  g.add(pin);
+  pin.position.set(0, reduced ? 8.4 : 30, -2);
+  pin.rotation.z = reduced ? -0.05 : -0.2;
+  scene.add(pin);
 
-  // Gold stars raining onto the signboard
+  /* ---- Gold stars raining onto the signboard ---- */
   const starShape = new THREE.Shape();
   for (let i = 0; i < 10; i++) {
     const r = i % 2 ? 0.32 : 0.75;
     const a = (i / 10) * Math.PI * 2 - Math.PI / 2;
-    const sx = Math.cos(a) * r, sy = Math.sin(a) * r;
-    if (i === 0) starShape.moveTo(sx, sy); else starShape.lineTo(sx, sy);
+    const sx3 = Math.cos(a) * r, sy3 = Math.sin(a) * r;
+    if (i === 0) starShape.moveTo(sx3, sy3); else starShape.lineTo(sx3, sy3);
   }
   starShape.closePath();
   const starGeo = new THREE.ExtrudeGeometry(starShape, { depth: 0.18, bevelEnabled: false });
   const stars = [];
   for (let i = 0; i < 5; i++) {
-    const s = new THREE.Mesh(starGeo, mat(0xFFC93C));
-    s.position.set(-2 + i * 1, 16 + i * 2, 0.8);
-    s.rotation.z = (rand() - 0.5) * 0.6;
-    s.userData = { delay: 1.2 + i * 0.25, targetY: 6.3, settled: false, spin: (rand() - 0.5) * 2 };
-    g.add(s);
+    const s = outlined(new THREE.Mesh(starGeo, mat(0xFFC93C)), 1.14);
+    const settledY = 6.5;
+    s.position.set(-2 + i * 1, reduced ? settledY : 18 + i * 2, 1);
+    s.rotation.z = (i - 2) * 0.08;
+    s.userData = { delay: 1.2 + i * 0.25, targetY: settledY, settled: reduced, phase: i * 1.3 };
+    scene.add(s);
     stars.push(s);
   }
-
-  // Intro animation state
-  let t = 0;
-  const pinStartY = 26, pinTargetY = 7.6;
-  let pinDone = false;
 
   function resize() {
     const w = canvas.clientWidth || canvas.parentElement.clientWidth;
@@ -187,10 +246,8 @@ export function createShopScene(canvas, opts = {}) {
   // Parallax
   const target = { x: 0, y: 0 };
   function onPointer(e) {
-    const nx = (e.clientX / window.innerWidth) * 2 - 1;
-    const ny = (e.clientY / window.innerHeight) * 2 - 1;
-    target.x = nx * 2.2;
-    target.y = -ny * 1.2;
+    target.x = ((e.clientX / window.innerWidth) * 2 - 1) * 2.2;
+    target.y = -((e.clientY / window.innerHeight) * 2 - 1) * 1.2;
   }
   function onTilt(e) {
     target.x = (e.gamma || 0) / 30;
@@ -201,57 +258,64 @@ export function createShopScene(canvas, opts = {}) {
     window.addEventListener('deviceorientation', onTilt, { passive: true });
   }
 
+  // Pause when off screen
   let visible = true;
   const io = new IntersectionObserver((en) => { visible = en[0].isIntersecting; }, { threshold: 0.02 });
   io.observe(canvas);
 
   let raf = 0;
-  let running = true;
+  let t = 0;
+  const pinStartY = 30, pinTargetY = 8.4;
+  let pinDone = reduced;
 
   function tick() {
     raf = requestAnimationFrame(tick);
     if (!visible) return;
-    t += reduced ? 0 : 1 / 60;
+    if (!reduced) t += 1 / 60;
 
     // Pin drop with bounce
     if (!pinDone) {
       const drop = Math.min(t / 1.1, 1);
       const bounce = drop < 1
         ? (1 - Math.pow(1 - drop, 3))
-        : 1 + Math.sin((t - 1.1) * 9) * Math.exp(-(t - 1.1) * 4) * 0.35;
+        : 1 + Math.sin((t - 1.1) * 9) * Math.exp(-(t - 1.1) * 4) * 0.3;
       pin.position.y = pinStartY + (pinTargetY - pinStartY) * bounce;
-      pin.rotation.z = -0.2 * (1 - Math.min(drop, 1)) - 0.04 * Math.sin(t * 2);
+      pin.rotation.z = -0.2 * (1 - Math.min(drop, 1)) - 0.05 * Math.sin(t * 2);
       if (t > 2.2) pinDone = true;
     } else {
-      pin.position.y = pinTargetY + Math.sin(t * 1.6) * 0.15;
-      pin.rotation.z = -0.04 * Math.sin(t * 1.4);
+      pin.position.y = pinTargetY + Math.sin(t * 1.6) * 0.12;
+      pin.rotation.z = -0.05 * Math.sin(t * 1.4);
     }
 
-    // Stars rain
+    // Stars: rain, then twinkle
     for (const s of stars) {
       const st = t - s.userData.delay;
       if (st < 0) continue;
       if (!s.userData.settled) {
         const d = Math.min(st / 0.7, 1);
-        s.position.y = 16 + (s.userData.targetY - 16) * (1 - Math.pow(1 - d, 2));
-        s.rotation.z += s.userData.spin * 0.05 * (1 - d);
+        s.position.y = 18 + (s.userData.targetY - 18) * (1 - Math.pow(1 - d, 2));
+        s.rotation.z += 0.03 * (1 - d);
         if (d >= 1) s.userData.settled = true;
       } else {
-        s.position.y = s.userData.targetY + Math.sin(t * 2 + s.userData.delay * 3) * 0.08;
+        s.position.y = s.userData.targetY + Math.sin(t * 2 + s.userData.phase) * 0.07;
+        const tw = 1 + Math.sin(t * 3 + s.userData.phase) * 0.08;
+        s.scale.setScalar(tw);
       }
     }
 
-    // Walkers
+    // Walkers head for the door, then loop back
     for (const w of walkers) {
-      w.position.x += w.userData.speed * (reduced ? 0 : 1 / 60) * (w.position.x > -3 ? 1.6 : 1);
-      w.position.y = Math.abs(Math.sin(t * 6 + w.userData.lane)) * 0.12;
-      if (w.position.x > 26) w.position.x = -26;
+      w.position.x += w.userData.speed / 60;
+      w.position.y = Math.abs(Math.sin(t * 6 + w.userData.startX)) * 0.1;
+      const bob = Math.sin(t * 8 + w.userData.startX) * 0.06;
+      w.rotation.z = bob;
+      if (w.position.x > 2.2) w.position.x = w.userData.startX - 6;
     }
 
     // Camera parallax
     camera.position.x += (target.x - camera.position.x) * 0.05;
     camera.position.y += (6 + target.y - camera.position.y) * 0.05;
-    camera.lookAt(0, 3, -2);
+    camera.lookAt(0, 4, 0);
 
     renderer.render(scene, camera);
   }
@@ -259,7 +323,6 @@ export function createShopScene(canvas, opts = {}) {
 
   return {
     dispose() {
-      running = false;
       cancelAnimationFrame(raf);
       ro.disconnect();
       io.disconnect();
@@ -267,16 +330,5 @@ export function createShopScene(canvas, opts = {}) {
       window.removeEventListener('deviceorientation', onTilt);
       renderer.dispose();
     },
-    isRunning: () => running,
-  };
-}
-
-function mulberry(seed) {
-  let a = seed;
-  return function () {
-    a |= 0; a = (a + 0x6D2B79F5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }

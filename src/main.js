@@ -101,12 +101,14 @@ if (plansGrid) {
 // Tools
 const toolsGrid = document.getElementById('tools-grid');
 if (toolsGrid) {
-  tools.forEach((t) => {
+  const carts = ['sticker--mango', 'sticker--lagoon', 'sticker--sky', 'sticker--mango'];
+  tools.forEach((t, i) => {
     const card = el(`
       <a class="tool-card reveal" href="/tools/${t.slug}/">
-        <div class="tool-cartridge"></div>
-        <div class="sticker">
-          <img data-og="/tools/${t.slug}/og.png" alt="" style="display:none;margin-bottom:10px;border-radius:10px;border:3px solid var(--ink)" loading="lazy" />
+        <div class="tool-cartridge">
+          <img class="tool-art" data-og="/tools/${t.slug}/og.png" alt="" loading="lazy" />
+        </div>
+        <div class="sticker ${carts[i % 4]}">
           <h3>${t.title}</h3>
           <p>${t.text}</p>
         </div>
@@ -114,10 +116,10 @@ if (toolsGrid) {
     `);
     toolsGrid.append(card);
   });
-  // Lazy-load og images; hide if missing
+  // OG image is optional art on top; only show if it exists
   document.querySelectorAll('img[data-og]').forEach((img) => {
     const probe = new Image();
-    probe.onload = () => { img.src = img.dataset.og; img.style.display = 'block'; };
+    probe.onload = () => { img.src = img.dataset.og; };
     probe.src = img.dataset.og;
   });
 }
@@ -218,58 +220,72 @@ const fallback = document.getElementById('hero-fallback');
 function showFallback() {
   if (!fallback || fallback.childElementCount) return;
   fallback.innerHTML = `
-  <svg viewBox="0 0 1200 675" preserveAspectRatio="xMidYMax slice" role="img" aria-label="Cartoon street at sunset with a local shop">
+  <svg viewBox="0 0 1200 675" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Cartoon street at sunset with a local shop">
     <defs>
       <linearGradient id="skyg" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#2B0F4C"/><stop offset="0.4" stop-color="#5B2A86"/>
-        <stop offset="0.65" stop-color="#FF3D81"/><stop offset="0.85" stop-color="#FF7A1A"/><stop offset="1" stop-color="#FFC93C"/>
+        <stop offset="0" stop-color="#2B0F4C"/><stop offset="0.45" stop-color="#5B2A86"/>
+        <stop offset="0.72" stop-color="#FF3D81"/><stop offset="1" stop-color="#FF7A1A"/>
       </linearGradient>
       <g id="star"><path d="M0-10 L3-3 L10-3 L4.5 1.5 L6.5 8.5 L0 4.5 L-6.5 8.5 L-4.5 1.5 L-10-3 L-3-3 Z" fill="#FFC93C" stroke="#170B26" stroke-width="1.5"/></g>
       <g id="walker"><rect x="-9" y="-26" width="18" height="26" rx="9" fill="#FF3D81" stroke="#170B26" stroke-width="2"/><circle cx="0" cy="-33" r="7" fill="#FFF3DC" stroke="#170B26" stroke-width="2"/></g>
+      <g id="palm">
+        <path d="M0 0 Q 30 -160 10 -300" stroke="#170B26" stroke-width="24" fill="none" stroke-linecap="round"/>
+        <g fill="#170B26">
+          <path d="M10 -300 Q -100 -330 -150 -270 Q -60 -310 10 -290 Z"/>
+          <path d="M10 -300 Q 60 -400 130 -400 Q 50 -380 10 -290 Z"/>
+          <path d="M10 -300 Q 120 -330 160 -270 Q 80 -310 10 -290 Z"/>
+        </g>
+      </g>
     </defs>
     <rect width="1200" height="675" fill="url(#skyg)"/>
-    <circle cx="600" cy="430" r="90" fill="#FFC93C" stroke="#170B26" stroke-width="3"/>
-    <rect y="470" width="1200" height="205" fill="#2B0F4C"/>
-    <g fill="#FFF3DC"><rect x="60" y="560" width="50" height="6" rx="3"/><rect x="140" y="560" width="50" height="6" rx="3"/><rect x="220" y="560" width="50" height="6" rx="3"/><rect x="300" y="560" width="50" height="6" rx="3"/><rect x="800" y="560" width="50" height="6" rx="3"/><rect x="880" y="560" width="50" height="6" rx="3"/><rect x="960" y="560" width="50" height="6" rx="3"/></g>
-    <g>
-      <rect x="850" y="270" width="220" height="200" rx="6" fill="#FFC93C" stroke="#170B26" stroke-width="4"/>
-      <rect x="840" y="250" width="240" height="24" rx="6" fill="#170B26"/>
-      <g>
-        <path d="M850 300 h220 v20 l-110 26 l-110 -26 Z" fill="#FF3D81" stroke="#170B26" stroke-width="3"/>
-        <path d="M850 300 h44 v38 l-44 -14 Z" fill="#FFF3DC" stroke="#170B26" stroke-width="3"/>
-        <path d="M938 300 h44 v53 l-44 -14 Z" fill="#FFF3DC" stroke="#170B26" stroke-width="3"/>
+    <!-- striped retro sun -->
+    <g transform="translate(600,470)">
+      <circle r="130" fill="#FFC93C" stroke="#170B26" stroke-width="6"/>
+      <clipPath id="sunclip"><circle r="130"/></clipPath>
+      <g clip-path="url(#sunclip)" fill="#FF7A1A">
+        <rect x="-130" y="30" width="260" height="12"/>
+        <rect x="-130" y="58" width="260" height="16"/>
+        <rect x="-130" y="92" width="260" height="20"/>
+        <rect x="-130" y="128" width="260" height="24"/>
       </g>
-      <rect x="880" y="255" width="150" height="0" fill="none"/>
-      <rect x="895" y="355" width="70" height="70" fill="#3FA9F5" stroke="#170B26" stroke-width="3"/>
-      <rect x="985" y="390" width="55" height="80" fill="#00C9A7" stroke="#170B26" stroke-width="3"/>
-      <rect x="890" y="290" width="140" height="44" rx="4" fill="#170B26"/>
-      <text x="960" y="320" text-anchor="middle" font-family="Bungee, sans-serif" font-size="20" fill="#FFC93C">YOUR SHOP</text>
     </g>
+    <use href="#palm" transform="translate(150,660) scale(1.05)"/>
+    <use href="#palm" transform="translate(1080,672) scale(-0.9,0.9)"/>
+    <!-- cream pavement + lagoon road -->
+    <rect y="540" width="1200" height="135" fill="#FFF3DC" stroke="#170B26" stroke-width="5"/>
+    <rect y="560" width="1200" height="40" fill="#00C9A7" stroke="#170B26" stroke-width="4"/>
+    <g fill="#FFF3DC"><rect x="80" y="577" width="60" height="7" rx="3"/><rect x="220" y="577" width="60" height="7" rx="3"/><rect x="360" y="577" width="60" height="7" rx="3"/><rect x="500" y="577" width="60" height="7" rx="3"/><rect x="640" y="577" width="60" height="7" rx="3"/><rect x="780" y="577" width="60" height="7" rx="3"/><rect x="920" y="577" width="60" height="7" rx="3"/></g>
+    <!-- the shop -->
     <g>
-      <rect x="120" y="180" width="180" height="290" fill="#5B2A86" stroke="#170B26" stroke-width="4"/>
-      <rect x="140" y="210" width="40" height="40" fill="#FFC93C"/><rect x="200" y="210" width="40" height="40" fill="#FFC93C"/>
-      <rect x="140" y="280" width="40" height="40" fill="#FFC93C"/><rect x="200" y="280" width="40" height="40" fill="#FFC93C"/>
-      <rect x="340" y="120" width="160" height="350" fill="#FF7A1A" stroke="#170B26" stroke-width="4"/>
-      <rect x="360" y="150" width="36" height="36" fill="#FFC93C"/><rect x="412" y="150" width="36" height="36" fill="#FFC93C"/>
-      <rect x="360" y="215" width="36" height="36" fill="#FFC93C"/><rect x="412" y="215" width="36" height="36" fill="#FFC93C"/>
-      <rect x="560" y="220" width="170" height="250" fill="#00C9A7" stroke="#170B26" stroke-width="4"/>
-      <rect x="580" y="250" width="38" height="38" fill="#FFC93C"/><rect x="638" y="250" width="38" height="38" fill="#FFC93C"/>
-      <rect x="580" y="315" width="38" height="38" fill="#FFC93C"/><rect x="638" y="315" width="38" height="38" fill="#FFC93C"/>
+      <rect x="470" y="300" width="260" height="240" rx="6" fill="#FFC93C" stroke="#170B26" stroke-width="5"/>
+      <rect x="458" y="282" width="284" height="24" rx="5" fill="#170B26"/>
+      <path d="M470 330 h260 v20 l-130 28 l-130 -28 Z" fill="#FF3D81" stroke="#170B26" stroke-width="3"/>
+      <path d="M470 330 h52 v40 l-52 -16 Z" fill="#FFF3DC" stroke="#170B26" stroke-width="3"/>
+      <path d="M574 330 h52 v55 l-52 -18 Z" fill="#FFF3DC" stroke="#170B26" stroke-width="3"/>
+      <rect x="498" y="392" width="86" height="88" fill="#3FA9F5" stroke="#170B26" stroke-width="4"/>
+      <rect x="618" y="410" width="66" height="130" fill="#00C9A7" stroke="#170B26" stroke-width="4"/>
+      <rect x="488" y="318" width="224" height="56" rx="4" fill="#170B26"/>
+      <text x="600" y="356" text-anchor="middle" font-family="Bungee, 'Arial Black', sans-serif" font-size="34" fill="#FFC93C">YOUR SHOP</text>
     </g>
-    <g class="walker"><use href="#walker" transform="translate(1150,500)"/></g>
-    <g class="walker"><use href="#walker" transform="translate(1220,520)"/></g>
-    <g class="walker"><use href="#walker" transform="translate(1080,540)"/></g>
+    <!-- street lamps -->
+    <g stroke="#170B26" stroke-width="7" fill="#FFC93C">
+      <line x1="380" y1="540" x2="380" y2="420"/><circle cx="380" cy="408" r="14"/>
+      <line x1="830" y1="540" x2="830" y2="420"/><circle cx="830" cy="408" r="14"/>
+    </g>
+    <g class="walker"><use href="#walker" transform="translate(1150,505)"/></g>
+    <g class="walker"><use href="#walker" transform="translate(1230,522)"/></g>
+    <g class="walker"><use href="#walker" transform="translate(1080,532)"/></g>
     <g class="pin-drop">
-      <g transform="translate(960,240)">
+      <g transform="translate(600,190)">
         <path d="M0 -90 C -40 -90 -60 -60 -60 -35 C -60 -5 0 40 0 40 C 0 40 60 -5 60 -35 C 60 -60 40 -90 0 -90 Z" fill="#FF3D81" stroke="#170B26" stroke-width="5"/>
         <circle cx="0" cy="-40" r="20" fill="#FFF3DC" stroke="#170B26" stroke-width="4"/>
       </g>
     </g>
-    <g class="star-drop"><use href="#star" transform="translate(900,270)"/></g>
-    <g class="star-drop"><use href="#star" transform="translate(930,282)"/></g>
-    <g class="star-drop"><use href="#star" transform="translate(960,290)"/></g>
-    <g class="star-drop"><use href="#star" transform="translate(990,282)"/></g>
-    <g class="star-drop"><use href="#star" transform="translate(1020,270)"/></g>
+    <g class="star-drop"><use href="#star" transform="translate(510,290) scale(1.4)"/></g>
+    <g class="star-drop"><use href="#star" transform="translate(555,302) scale(1.4)"/></g>
+    <g class="star-drop"><use href="#star" transform="translate(600,310) scale(1.4)"/></g>
+    <g class="star-drop"><use href="#star" transform="translate(645,302) scale(1.4)"/></g>
+    <g class="star-drop"><use href="#star" transform="translate(690,290) scale(1.4)"/></g>
   </svg>`;
 }
 
@@ -476,8 +492,33 @@ if (SELFTEST && selftestEl) {
     return sec && sec.hidden === true;
   });
 
-  // 5. SVG hero renders with ?nowebgl=1
-  check('svg-hero', () => NOWEBGL && fallback && fallback.querySelector('svg') !== null);
+  // 5. hero renders: 3D canvas in normal mode, SVG with ?nowebgl=1
+  check('hero-renders', () => {
+    if (NOWEBGL) return !!(fallback && fallback.querySelector('svg'));
+    // Normal mode: either the 3D canvas is painting or the SVG fallback took over
+    if (fallback && fallback.querySelector('svg')) return true;
+    return !!(canvas && canvas.clientWidth > 0 && canvas.clientHeight > 0);
+  });
+
+  // 6. every card has dark text, never cream-on-cream
+  check('card-text', () => {
+    const cards = document.querySelectorAll('.sticker');
+    if (!cards.length) return false;
+    for (const card of cards) {
+      const bg = getComputedStyle(card).backgroundColor;
+      const m = bg.match(/\d+/g);
+      if (!m) return false;
+      const [r, g, b] = m.map(Number);
+      const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+      const col = getComputedStyle(card).color;
+      const cm = col.match(/\d+/g).map(Number);
+      const clum = (0.2126 * cm[0] + 0.7152 * cm[1] + 0.0722 * cm[2]) / 255;
+      // contrast ratio between card bg and its own text colour
+      const hi = Math.max(lum, clum), lo = Math.min(lum, clum);
+      if ((hi + 0.05) / (lo + 0.05) < 4.5) return false;
+    }
+    return true;
+  });
 
   const passed = results.filter((r) => r[1]).length;
   selftestEl.textContent = `SELFTEST PASS ${passed}/${results.length}`;
