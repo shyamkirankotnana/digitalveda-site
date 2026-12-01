@@ -1,0 +1,486 @@
+import './style.css';
+import { levels, why, steps, caseFiles, workedWith, plans, plansNote, tools, testimonials, needs, site, faqs } from './content.js';
+import { formatINR, buildWhatsAppUrl, buildWhatsAppMessage } from './util.js';
+
+const params = new URLSearchParams(location.search);
+const SELFTEST = params.get('selftest') === '1';
+const NOWEBGL = params.get('nowebgl') === '1';
+const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- Render dynamic sections into existing HTML mounts ---------- */
+
+function el(html) {
+  const t = document.createElement('template');
+  t.innerHTML = html.trim();
+  return t.content.firstElementChild;
+}
+
+// Levels
+const levelList = document.getElementById('level-list');
+if (levelList) {
+  levels.forEach((lv, i) => {
+    levelList.append(el(`
+      <div class="level-node reveal" data-level="${i}">
+        <div class="level-pin"><span>${i < 4 ? i + 1 : 'B'}</span></div>
+        <div class="sticker level-card">
+          <h3>${lv.num} ${lv.title}</h3>
+          <ul>${lv.bullets.map((b) => `<li>${b}</li>`).join('')}</ul>
+        </div>
+      </div>
+    `));
+  });
+}
+
+// Why
+const whyGrid = document.getElementById('why-grid');
+if (whyGrid) {
+  const skins = ['', 'sticker--mango', 'sticker--lagoon', 'sticker--flamingo'];
+  why.forEach((w, i) => {
+    whyGrid.append(el(`
+      <div class="sticker ${skins[i % 4]} reveal">
+        <h3>${w.title}</h3>
+        <p>${w.text}</p>
+      </div>
+    `));
+  });
+}
+
+// Steps
+const track = document.getElementById('board-track');
+if (track) {
+  track.append(el('<div class="board-token" id="board-token"></div>'));
+  steps.forEach((s) => {
+    track.append(el(`
+      <div class="sticker step-card reveal">
+        <div class="step-coin">${s.num}</div>
+        <h3>${s.title}</h3>
+        <p>${s.line}</p>
+      </div>
+    `));
+  });
+}
+
+// Case files
+const caseGrid = document.getElementById('case-grid');
+if (caseGrid) {
+  const skins = ['sticker--mango', 'sticker--sky'];
+  caseFiles.forEach((c, i) => {
+    caseGrid.append(el(`
+      <a class="sticker case-card ${skins[i % 2]} reveal" href="${c.url}" target="_blank" rel="noopener">
+        <span class="case-place">${c.place}</span>
+        <h3>${c.name}</h3>
+        <p>${c.work}</p>
+      </a>
+    `));
+  });
+  const strip = document.getElementById('worked-strip');
+  if (strip) {
+    strip.innerHTML = `<span>WORKED WITH</span>` + workedWith.map((n) => `<span>${n}</span>`).join(`<span class="dot">&middot;</span>`);
+  }
+}
+
+// Plans
+const plansGrid = document.getElementById('plans-grid');
+if (plansGrid) {
+  plans.forEach((p) => {
+    plansGrid.append(el(`
+      <div class="sticker plan-card reveal">
+        ${p.badge ? `<div class="plan-badge">${p.badge}</div>` : ''}
+        <div class="coin-slot">&cent;</div>
+        <h3>${p.name}</h3>
+        <div class="plan-price">${formatINR(p.price)}</div>
+        ${p.period ? `<div class="plan-period">${p.period}</div>` : ''}
+        <ul>${p.items.map((i) => `<li>${i}</li>`).join('')}</ul>
+      </div>
+    `));
+  });
+  const note = document.getElementById('plans-note');
+  if (note) note.textContent = plansNote;
+}
+
+// Tools
+const toolsGrid = document.getElementById('tools-grid');
+if (toolsGrid) {
+  tools.forEach((t) => {
+    const card = el(`
+      <a class="tool-card reveal" href="/tools/${t.slug}/">
+        <div class="tool-cartridge"></div>
+        <div class="sticker">
+          <img data-og="/tools/${t.slug}/og.png" alt="" style="display:none;margin-bottom:10px;border-radius:10px;border:3px solid var(--ink)" loading="lazy" />
+          <h3>${t.title}</h3>
+          <p>${t.text}</p>
+        </div>
+      </a>
+    `);
+    toolsGrid.append(card);
+  });
+  // Lazy-load og images; hide if missing
+  document.querySelectorAll('img[data-og]').forEach((img) => {
+    const probe = new Image();
+    probe.onload = () => { img.src = img.dataset.og; img.style.display = 'block'; };
+    probe.src = img.dataset.og;
+  });
+}
+
+// Testimonials — only cards with a filled quote; hide whole section if none
+const filled = testimonials.filter((t) => t.quote && t.quote.trim());
+const testiSection = document.getElementById('testimonials');
+if (testiSection) {
+  if (!filled.length) {
+    testiSection.hidden = true;
+  } else {
+    const grid = testiSection.querySelector('.testi-grid');
+    filled.forEach((t) => {
+      grid.append(el(`
+        <div class="sticker testi-card reveal">
+          <p class="quote">&ldquo;${t.quote}&rdquo;</p>
+          <div class="who">${t.name}</div>
+          <div class="role">${t.role}</div>
+        </div>
+      `));
+    });
+  }
+}
+
+// FAQ JSON-LD
+const faqLd = document.getElementById('faq-jsonld');
+if (faqLd) {
+  faqLd.textContent = JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: faqs.map((f) => ({
+      '@type': 'Question',
+      name: f.q,
+      acceptedAnswer: { '@type': 'Answer', text: f.a },
+    })),
+  });
+}
+
+// Render FAQ accordion
+const faqList = document.getElementById('faq-list');
+if (faqList) {
+  faqs.forEach((f) => {
+    faqList.append(el(`
+      <div class="sticker reveal" style="margin-bottom:18px">
+        <h3 style="font-size:17px;margin-bottom:8px">${f.q}</h3>
+        <p>${f.a}</p>
+      </div>
+    `));
+  });
+}
+
+/* ---------- Contact form -> WhatsApp ---------- */
+const chosen = new Set();
+const chipRow = document.getElementById('needs-chips');
+if (chipRow) {
+  needs.forEach((n) => {
+    const b = el(`<button type="button" class="chip" data-need="${n}">${n}</button>`);
+    b.addEventListener('click', () => {
+      if (chosen.has(n)) { chosen.delete(n); b.classList.remove('on'); }
+      else { chosen.add(n); b.classList.add('on'); }
+    });
+    chipRow.append(b);
+  });
+}
+
+const form = document.getElementById('contact-form');
+if (form) {
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const f = form.elements;
+    const fields = {
+      name: f.name.value.trim(),
+      business: f.business.value.trim(),
+      city: f.city.value.trim(),
+      needs: Array.from(chosen),
+    };
+    const url = buildWhatsAppUrl(fields, site.whatsapp);
+    window.open(url, '_blank', 'noopener');
+    stamp('SENT TO WHATSAPP');
+  });
+}
+
+function stamp(text) {
+  const s = el(`<div class="stamp-slam"><div class="stamp">${text}</div></div>`);
+  document.body.append(s);
+  setTimeout(() => s.remove(), 1600);
+}
+
+// Email button visibility
+const emailBtn = document.getElementById('email-btn');
+if (emailBtn && !site.email) emailBtn.hidden = true;
+if (emailBtn && site.email) emailBtn.href = 'mailto:' + site.email;
+
+/* ---------- Hero: three.js lazy-loaded with SVG fallback ---------- */
+const canvas = document.getElementById('hero-canvas');
+const fallback = document.getElementById('hero-fallback');
+
+function showFallback() {
+  if (!fallback || fallback.childElementCount) return;
+  fallback.innerHTML = `
+  <svg viewBox="0 0 1200 675" preserveAspectRatio="xMidYMax slice" role="img" aria-label="Cartoon street at sunset with a local shop">
+    <defs>
+      <linearGradient id="skyg" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="#2B0F4C"/><stop offset="0.4" stop-color="#5B2A86"/>
+        <stop offset="0.65" stop-color="#FF3D81"/><stop offset="0.85" stop-color="#FF7A1A"/><stop offset="1" stop-color="#FFC93C"/>
+      </linearGradient>
+      <g id="star"><path d="M0-10 L3-3 L10-3 L4.5 1.5 L6.5 8.5 L0 4.5 L-6.5 8.5 L-4.5 1.5 L-10-3 L-3-3 Z" fill="#FFC93C" stroke="#170B26" stroke-width="1.5"/></g>
+      <g id="walker"><rect x="-9" y="-26" width="18" height="26" rx="9" fill="#FF3D81" stroke="#170B26" stroke-width="2"/><circle cx="0" cy="-33" r="7" fill="#FFF3DC" stroke="#170B26" stroke-width="2"/></g>
+    </defs>
+    <rect width="1200" height="675" fill="url(#skyg)"/>
+    <circle cx="600" cy="430" r="90" fill="#FFC93C" stroke="#170B26" stroke-width="3"/>
+    <rect y="470" width="1200" height="205" fill="#2B0F4C"/>
+    <g fill="#FFF3DC"><rect x="60" y="560" width="50" height="6" rx="3"/><rect x="140" y="560" width="50" height="6" rx="3"/><rect x="220" y="560" width="50" height="6" rx="3"/><rect x="300" y="560" width="50" height="6" rx="3"/><rect x="800" y="560" width="50" height="6" rx="3"/><rect x="880" y="560" width="50" height="6" rx="3"/><rect x="960" y="560" width="50" height="6" rx="3"/></g>
+    <g>
+      <rect x="850" y="270" width="220" height="200" rx="6" fill="#FFC93C" stroke="#170B26" stroke-width="4"/>
+      <rect x="840" y="250" width="240" height="24" rx="6" fill="#170B26"/>
+      <g>
+        <path d="M850 300 h220 v20 l-110 26 l-110 -26 Z" fill="#FF3D81" stroke="#170B26" stroke-width="3"/>
+        <path d="M850 300 h44 v38 l-44 -14 Z" fill="#FFF3DC" stroke="#170B26" stroke-width="3"/>
+        <path d="M938 300 h44 v53 l-44 -14 Z" fill="#FFF3DC" stroke="#170B26" stroke-width="3"/>
+      </g>
+      <rect x="880" y="255" width="150" height="0" fill="none"/>
+      <rect x="895" y="355" width="70" height="70" fill="#3FA9F5" stroke="#170B26" stroke-width="3"/>
+      <rect x="985" y="390" width="55" height="80" fill="#00C9A7" stroke="#170B26" stroke-width="3"/>
+      <rect x="890" y="290" width="140" height="44" rx="4" fill="#170B26"/>
+      <text x="960" y="320" text-anchor="middle" font-family="Bungee, sans-serif" font-size="20" fill="#FFC93C">YOUR SHOP</text>
+    </g>
+    <g>
+      <rect x="120" y="180" width="180" height="290" fill="#5B2A86" stroke="#170B26" stroke-width="4"/>
+      <rect x="140" y="210" width="40" height="40" fill="#FFC93C"/><rect x="200" y="210" width="40" height="40" fill="#FFC93C"/>
+      <rect x="140" y="280" width="40" height="40" fill="#FFC93C"/><rect x="200" y="280" width="40" height="40" fill="#FFC93C"/>
+      <rect x="340" y="120" width="160" height="350" fill="#FF7A1A" stroke="#170B26" stroke-width="4"/>
+      <rect x="360" y="150" width="36" height="36" fill="#FFC93C"/><rect x="412" y="150" width="36" height="36" fill="#FFC93C"/>
+      <rect x="360" y="215" width="36" height="36" fill="#FFC93C"/><rect x="412" y="215" width="36" height="36" fill="#FFC93C"/>
+      <rect x="560" y="220" width="170" height="250" fill="#00C9A7" stroke="#170B26" stroke-width="4"/>
+      <rect x="580" y="250" width="38" height="38" fill="#FFC93C"/><rect x="638" y="250" width="38" height="38" fill="#FFC93C"/>
+      <rect x="580" y="315" width="38" height="38" fill="#FFC93C"/><rect x="638" y="315" width="38" height="38" fill="#FFC93C"/>
+    </g>
+    <g class="walker"><use href="#walker" transform="translate(1150,500)"/></g>
+    <g class="walker"><use href="#walker" transform="translate(1220,520)"/></g>
+    <g class="walker"><use href="#walker" transform="translate(1080,540)"/></g>
+    <g class="pin-drop">
+      <g transform="translate(960,240)">
+        <path d="M0 -90 C -40 -90 -60 -60 -60 -35 C -60 -5 0 40 0 40 C 0 40 60 -5 60 -35 C 60 -60 40 -90 0 -90 Z" fill="#FF3D81" stroke="#170B26" stroke-width="5"/>
+        <circle cx="0" cy="-40" r="20" fill="#FFF3DC" stroke="#170B26" stroke-width="4"/>
+      </g>
+    </g>
+    <g class="star-drop"><use href="#star" transform="translate(900,270)"/></g>
+    <g class="star-drop"><use href="#star" transform="translate(930,282)"/></g>
+    <g class="star-drop"><use href="#star" transform="translate(960,290)"/></g>
+    <g class="star-drop"><use href="#star" transform="translate(990,282)"/></g>
+    <g class="star-drop"><use href="#star" transform="translate(1020,270)"/></g>
+  </svg>`;
+}
+
+function startHero() {
+  if (!canvas) return;
+  if (NOWEBGL || REDUCED) { showFallback(); return; }
+  // Detect WebGL support before loading the heavy library
+  try {
+    const test = document.createElement('canvas');
+    if (!test.getContext('webgl2') && !test.getContext('webgl')) throw new Error('no webgl');
+  } catch (e) {
+    showFallback();
+    return;
+  }
+  // Lazy-load three.js after first paint
+  const kick = () => {
+    import('./shop3d.js').then(({ createShopScene }) => {
+      const scene = createShopScene(canvas, { reduced: REDUCED });
+      if (!scene) showFallback();
+    }).catch(() => showFallback());
+  };
+  if ('requestIdleCallback' in window) requestIdleCallback(kick, { timeout: 1500 });
+  else setTimeout(kick, 300);
+}
+startHero();
+
+/* ---------- Game layer: Lenis + GSAP + anime.js ---------- */
+async function startGameLayer() {
+  const gsapMod = await import('gsap');
+  const gsap = gsapMod.gsap || gsapMod.default;
+  const { ScrollTrigger } = await import('gsap/ScrollTrigger');
+  gsap.registerPlugin(ScrollTrigger);
+  const anime = (await import('animejs')).default;
+
+  let lenis = null;
+  if (!REDUCED) {
+    const lenisMod = await import('lenis');
+    const Lenis = lenisMod.default;
+    lenis = new Lenis({ autoRaf: false });
+    lenis.on('scroll', ScrollTrigger.update);
+    gsap.ticker.add((time) => lenis.raf(time * 1000));
+    gsap.ticker.lagSmoothing(0);
+  }
+
+  // XP bar
+  const xpBar = document.getElementById('xp-bar');
+  const xpText = document.getElementById('xp-text');
+  let levelComplete = false;
+  function updateXP() {
+    const doc = document.documentElement;
+    const max = doc.scrollHeight - window.innerHeight;
+    const pct = max > 0 ? Math.min(window.scrollY / max, 1) : 0;
+    if (xpBar) xpBar.style.width = (pct * 100).toFixed(1) + '%';
+    const contact = document.getElementById('contact');
+    if (contact) {
+      const r = contact.getBoundingClientRect();
+      const reached = r.top < window.innerHeight * 0.6;
+      if (xpText) xpText.textContent = reached ? 'LEVEL COMPLETE' : Math.round(pct * 100) + ' XP';
+      if (reached && !levelComplete) {
+        levelComplete = true;
+        if (xpText) xpText.textContent = 'LEVEL COMPLETE';
+        confetti();
+      }
+    }
+  }
+  window.addEventListener('scroll', updateXP, { passive: true });
+  updateXP();
+
+  function confetti() {
+    if (REDUCED || !anime) return;
+    const holder = el('<div style="position:fixed;inset:0;pointer-events:none;z-index:9999"></div>');
+    document.body.append(holder);
+    const colors = ['#FF3D81', '#FFC93C', '#00C9A7', '#3FA9F5', '#FF7A1A'];
+    for (let i = 0; i < 40; i++) {
+      const p = el(`<div style="position:absolute;width:10px;height:10px;left:50%;top:40%;background:${colors[i % 5]};border:2px solid #170B26"></div>`);
+      holder.append(p);
+      const ang = Math.random() * Math.PI * 2;
+      const dist = 100 + Math.random() * 260;
+      anime({
+        targets: p,
+        translateX: Math.cos(ang) * dist,
+        translateY: Math.sin(ang) * dist + 150,
+        rotate: Math.random() * 720 - 360,
+        opacity: [1, 0],
+        easing: 'easeOutQuad',
+        duration: 1200 + Math.random() * 600,
+      });
+    }
+    setTimeout(() => holder.remove(), 2000);
+  }
+
+  // Button squash micro-interaction
+  document.querySelectorAll('.btn, .chip, .plan-card').forEach((b) => {
+    b.addEventListener('click', () => {
+      if (REDUCED || !anime) return;
+      anime({ targets: b, scale: [1, 0.94, 1.03, 1], duration: 450, easing: 'easeOutElastic(1, .5)' });
+    });
+  });
+
+  // Reveals
+  if (!REDUCED) {
+    document.querySelectorAll('.reveal').forEach((r) => {
+      ScrollTrigger.create({
+        trigger: r,
+        start: 'top 88%',
+        onEnter: () => r.classList.add('in'),
+      });
+    });
+  } else {
+    document.querySelectorAll('.reveal').forEach((r) => r.classList.add('in'));
+  }
+
+  // Level nodes light up + badge counters tick
+  document.querySelectorAll('.level-node').forEach((node, i) => {
+    ScrollTrigger.create({
+      trigger: node,
+      start: 'top 70%',
+      onEnter: () => node.classList.add('lit'),
+    });
+  });
+
+  // Board game token moves along track on scroll
+  const token = document.getElementById('board-token');
+  const board = document.getElementById('board-track');
+  if (token && board && !REDUCED) {
+    ScrollTrigger.create({
+      trigger: board,
+      start: 'top 70%',
+      end: 'bottom 40%',
+      scrub: 1,
+      onUpdate: (self) => {
+        const stepsEls = board.querySelectorAll('.step-card');
+        const idx = Math.min(Math.floor(self.progress * stepsEls.length), stepsEls.length - 1);
+        const target = stepsEls[idx];
+        if (target) {
+          token.style.top = (target.offsetTop + 10) + 'px';
+          token.style.left = (target.offsetLeft + 20) + 'px';
+        }
+      },
+    });
+  }
+
+  // Badge counters tick up
+  document.querySelectorAll('[data-count]').forEach((badge) => {
+    const end = parseInt(badge.dataset.count, 10) || 0;
+    const suffix = badge.dataset.suffix || '';
+    const obj = { v: 0 };
+    ScrollTrigger.create({
+      trigger: badge,
+      start: 'top 90%',
+      once: true,
+      onEnter: () => {
+        anime({
+          targets: obj,
+          v: end,
+          round: 1,
+          duration: 1400,
+          easing: 'easeOutCubic',
+          update: () => { badge.textContent = obj.v + suffix; },
+        });
+      },
+    });
+  });
+}
+if (!SELFTEST) startGameLayer();
+
+/* ---------- SELFTEST ---------- */
+const selftestEl = document.getElementById('selftest');
+if (SELFTEST && selftestEl) {
+  document.body.classList.add('selftest-mode');
+  const results = [];
+  const check = (name, fn) => {
+    try { results.push([name, !!fn()]); }
+    catch (e) { results.push([name, false, String(e)]); }
+  };
+
+  // 1. every nav link has a matching section id
+  check('nav-links', () => {
+    const navLinks = document.querySelectorAll('nav.main-nav a, .hero-ctas a[href^="#"], footer a[href^="#"]');
+    for (const a of navLinks) {
+      const href = a.getAttribute('href');
+      if (href && href.startsWith('#') && href.length > 1) {
+        if (!document.querySelector(href)) return false;
+      }
+    }
+    return navLinks.length > 0;
+  });
+
+  // 2. WhatsApp builder encoding
+  check('whatsapp', () => {
+    const url = buildWhatsAppUrl({ name: 'Asha', business: 'Asha Clinic', needs: ['Local SEO', 'Website'] }, site.whatsapp);
+    const text = decodeURIComponent(url.split('?text=')[1].replace(/\+/g, '%20'));
+    return url.startsWith('https://wa.me/919014459204')
+      && text.includes('Asha') && text.includes('Asha Clinic')
+      && text.includes('Local SEO') && text.includes('Website');
+  });
+
+  // 3. rupee formatting
+  check('formatINR', () => formatINR(1500000) === '\u20B915,00,000' && formatINR(15000) === '\u20B915,000');
+
+  // 4. testimonials hidden when all quotes empty
+  check('testimonials-hidden', () => {
+    const sec = document.getElementById('testimonials');
+    return sec && sec.hidden === true;
+  });
+
+  // 5. SVG hero renders with ?nowebgl=1
+  check('svg-hero', () => NOWEBGL && fallback && fallback.querySelector('svg') !== null);
+
+  const passed = results.filter((r) => r[1]).length;
+  selftestEl.textContent = `SELFTEST PASS ${passed}/${results.length}`;
+  results.forEach(([name, ok, err]) => console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${err ? ' — ' + err : ''}`));
+  console.log(`SELFTEST PASS ${passed}/${results.length}`);
+}
