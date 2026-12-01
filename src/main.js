@@ -209,8 +209,12 @@ function stamp(text) {
 }
 
 // Email button visibility
+const emailRow = document.getElementById('email-row');
 const emailBtn = document.getElementById('email-btn');
-if (emailBtn && !site.email) emailBtn.hidden = true;
+if (!site.email) {
+  if (emailRow) emailRow.hidden = true;
+  if (emailBtn) emailBtn.hidden = true;
+}
 if (emailBtn && site.email) emailBtn.href = 'mailto:' + site.email;
 
 /* ---------- Hero: three.js lazy-loaded with SVG fallback ---------- */
@@ -500,21 +504,46 @@ if (SELFTEST && selftestEl) {
     return !!(canvas && canvas.clientWidth > 0 && canvas.clientHeight > 0);
   });
 
-  // 6. every card has dark text, never cream-on-cream
+  // 6. every card has dark text, never cream-on-cream.
+  // WCAG relative luminance (sRGB gamma); transparent backgrounds walk up to
+  // the nearest opaque ancestor.
+  const wcagLum = (r, g, b) => {
+    const f = (c) => {
+      c /= 255;
+      return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+    };
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+  };
+  const parseRgb = (str) => {
+    const m = str.match(/\d+(\.\d+)?/g);
+    if (!m) return null;
+    return { r: +m[0], g: +m[1], b: +m[2], a: m[3] !== undefined ? +m[3] : 1 };
+  };
+  const effectiveLum = (node) => {
+    let el = node, r = 0, g = 0, b = 0, a = 0;
+    while (el && el !== document.documentElement) {
+      const c = parseRgb(getComputedStyle(el).backgroundColor);
+      if (!c) break;
+      const ca = a * (1 - c.a) + c.a;
+      r = (r * a * (1 - c.a) + c.r * c.a) / (ca || 1);
+      g = (g * a * (1 - c.a) + c.g * c.a) / (ca || 1);
+      b = (b * a * (1 - c.a) + c.b * c.a) / (ca || 1);
+      a = ca;
+      if (a >= 1) break;
+      el = el.parentElement;
+    }
+    if (a < 1) { r += (255 - r) * (1 - a); g += (255 - g) * (1 - a); b += (255 - b) * (1 - a); }
+    return wcagLum(r, g, b);
+  };
   check('card-text', () => {
     const cards = document.querySelectorAll('.sticker');
     if (!cards.length) return false;
     for (const card of cards) {
-      const bg = getComputedStyle(card).backgroundColor;
-      const m = bg.match(/\d+/g);
-      if (!m) return false;
-      const [r, g, b] = m.map(Number);
-      const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
-      const col = getComputedStyle(card).color;
-      const cm = col.match(/\d+/g).map(Number);
-      const clum = (0.2126 * cm[0] + 0.7152 * cm[1] + 0.0722 * cm[2]) / 255;
-      // contrast ratio between card bg and its own text colour
-      const hi = Math.max(lum, clum), lo = Math.min(lum, clum);
+      const bgLum = effectiveLum(card);
+      const col = parseRgb(getComputedStyle(card).color);
+      if (!col) return false;
+      const fgLum = wcagLum(col.r, col.g, col.b);
+      const hi = Math.max(bgLum, fgLum), lo = Math.min(bgLum, fgLum);
       if ((hi + 0.05) / (lo + 0.05) < 4.5) return false;
     }
     return true;
