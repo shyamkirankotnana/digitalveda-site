@@ -413,6 +413,8 @@ nav.main-nav a:hover { opacity: 1; color: var(--mango); }
 .plan-period { font-family: var(--font-body); font-size: 14px; opacity: 0.7; }
 .plan-card ul { list-style: none; margin: 18px 0 22px; }
 .plan-card li { padding: 7px 0; border-bottom: 2px dashed rgba(23, 11, 38, 0.2); }
+.plan-card { display: flex; flex-direction: column; }
+.plan-card .plan-quote { justify-content: center; margin-top: auto; }
 .plan-badge {
   position: absolute;
   top: -16px; right: -10px;

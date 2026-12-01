@@ -88,9 +88,8 @@ if (plansGrid) {
         ${p.badge ? `<div class="plan-badge">${p.badge}</div>` : ''}
         <div class="coin-slot">&cent;</div>
         <h3>${p.name}</h3>
-        <div class="plan-price">${formatINR(p.price)}</div>
-        ${p.period ? `<div class="plan-period">${p.period}</div>` : ''}
         <ul>${p.items.map((i) => `<li>${i}</li>`).join('')}</ul>
+        <a class="btn btn--sun plan-quote" href="https://wa.me/${site.whatsapp}?text=${encodeURIComponent(`Hi Digital Veda! Please send me a quote for the ${p.name} plan.`)}" target="_blank" rel="noopener">GET A QUOTE</a>
       </div>
     `));
   });
@@ -489,6 +488,14 @@ if (SELFTEST && selftestEl) {
 
   // 3. rupee formatting
   check('formatINR', () => formatINR(1500000) === '\u20B915,00,000' && formatINR(15000) === '\u20B915,000');
+
+  // 3b. plan prices stay hidden; every plan asks for a WhatsApp quote
+  check('prices-hidden', () => {
+    const grid = document.getElementById('plans-grid');
+    const cards = grid ? grid.querySelectorAll('.plan-card') : [];
+    const quotes = grid ? grid.querySelectorAll('a.plan-quote[href^="https://wa.me/' + site.whatsapp + '?text="]') : [];
+    return cards.length === 3 && quotes.length === 3 && !grid.textContent.includes(String.fromCharCode(8377));
+  });
 
   // 4. testimonials hidden when all quotes empty
   check('testimonials-hidden', () => {

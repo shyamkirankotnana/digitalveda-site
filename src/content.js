@@ -11,7 +11,7 @@ export const site = {
   address: 'B-802, Sai Yashvasin, Sector 27, Kharghar, Navi Mumbai, Maharashtra 410210',
   mapsUrl: 'https://www.google.com/maps/search/?api=1&query=Sai+Yashvasin+Sector+27+Kharghar',
   // Fill the email to reveal the email button on the contact card.
-  email: '',
+  email: 'hr@digitalveda.in',
   social: [
     { name: 'Facebook', url: 'https://www.facebook.com/DigitalVeda' },
     { name: 'Instagram', url: 'https://www.instagram.com/idigitalveda' },
@@ -99,28 +99,25 @@ export const workedWith = ['IIBM', 'DMTIMS', 'PlanCover'];
 export const plans = [
   {
     name: 'BASIC',
-    price: 15000,
     period: '',
     items: ['SEO audits', 'SEO management', 'Digital marketing', 'Site management'],
     badge: '',
   },
   {
     name: 'STANDARD',
-    price: 25000,
     period: '',
     items: ['Everything in Basic', 'Link building', 'Website building'],
     badge: 'MOST PICKED',
   },
   {
     name: 'PREMIUM',
-    price: 55000,
     period: '',
     items: ['Everything in Basic', 'Social media management'],
     badge: '',
   },
 ];
 
-export const plansNote = 'Every business is different. Tell us yours and we will suggest a plan.';
+export const plansNote = 'Every business is different, so prices are shared on request. Tap a plan to ask for a quote on WhatsApp.';
 
 export const tools = [
   {
