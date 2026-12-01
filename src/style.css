@@ -192,10 +192,10 @@ nav.main-nav a:hover { opacity: 1; color: var(--mango); }
   gap: 32px;
   align-items: center;
   width: 100%;
-  padding: 96px 0 32px;
+  padding: 96px 20px 32px; /* keep .wrap's side padding */
 }
 @media (min-width: 901px) {
-  .hero-grid { grid-template-columns: minmax(0, 560px) 1fr; gap: 48px; padding: 96px 0 48px; }
+  .hero-grid { grid-template-columns: minmax(0, 560px) 1fr; gap: 48px; padding: 96px 20px 48px; }
 }
 .hero-text { max-width: 560px; }
 .arcade-screen {
@@ -623,3 +623,6 @@ footer.site-footer {
 }
 body.selftest-mode #selftest { display: block; }
 body.selftest-mode { padding-bottom: 40px; }
+
+/* Share-image art only shows once it has loaded */
+.tool-card .tool-art:not([src]) { display: none; }

@@ -23,8 +23,10 @@ export function createShopScene(canvas, opts = {}) {
 
   const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 400);
   // 3/4 angle: the shop fills ~45% of frame width, sitting slightly below centre.
-  const CAM_BASE = { x: 6.2, y: 5.2, z: 10.6 };
-  const LOOK_AT = new THREE.Vector3(0, 4.4, -1);
+  // Pulled back so the pin, the whole shop and the pavement fit; narrow frames (phones) step back a bit more.
+  const CAM_FAR = { x: 9.6, y: 6.4, z: 17.2 };
+  const CAM_BASE = { ...CAM_FAR };
+  const LOOK_AT = new THREE.Vector3(0, 3.6, -1);
   camera.position.set(CAM_BASE.x, CAM_BASE.y, CAM_BASE.z);
   camera.lookAt(LOOK_AT);
   scene.add(camera); // so the camera-attached backdrop renders
@@ -48,21 +50,23 @@ export function createShopScene(canvas, opts = {}) {
     c.width = 2048; c.height = 1024;
     const x = c.getContext('2d');
     const grad = x.createLinearGradient(0, 0, 0, 1024);
-    grad.addColorStop(0, '#2B0F4C');
-    grad.addColorStop(0.45, '#5B2A86');
-    grad.addColorStop(0.72, '#FF3D81');
+    // The pavement hides the lower half of the backdrop, so the warm colours sit just above the horizon.
+    grad.addColorStop(0.08, '#2B0F4C');
+    grad.addColorStop(0.28, '#5B2A86');
+    grad.addColorStop(0.43, '#FF3D81');
+    grad.addColorStop(0.55, '#FF7A1A');
     grad.addColorStop(1, '#FF7A1A');
     x.fillStyle = grad;
     x.fillRect(0, 0, 2048, 1024);
     // Striped retro sun, centred
-    const sx = 1024, sy = 600, r = 180;
+    const sx = 1024, sy = 330, r = 150; // high enough to clear the pavement horizon
     x.save();
     x.beginPath(); x.arc(sx, sy, r, 0, Math.PI * 2); x.clip();
     x.fillStyle = '#FFC93C';
     x.fillRect(sx - r, sy - r, r * 2, r * 2);
     x.fillStyle = '#FF7A1A';
     for (let i = 0; i < 5; i++) {
-      x.fillRect(sx - r, sy + 20 + i * 34, r * 2, 14 + i * 4);
+      x.fillRect(sx - r, sy + 16 + i * 28, r * 2, 11 + i * 4);
     }
     x.restore();
     x.lineWidth = 12;
@@ -88,8 +92,8 @@ export function createShopScene(canvas, opts = {}) {
       }
       x.restore();
     };
-    palm(400, 1000, 1.15, false);
-    palm(1648, 1010, 1.0, true);
+    palm(730, 600, 0.9, false);
+    palm(1320, 610, 0.8, true);
     const tex = new THREE.CanvasTexture(c);
     tex.colorSpace = THREE.SRGBColorSpace;
     return tex;
@@ -234,10 +238,18 @@ export function createShopScene(canvas, opts = {}) {
     if (!w || !h) return;
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
+    const k = camera.aspect < 1.25 ? 1.25 : 1;
+    CAM_BASE.x = CAM_FAR.x * k;
+    CAM_BASE.y = CAM_FAR.y * k;
+    camera.position.z = CAM_FAR.z * k;
     camera.updateProjectionMatrix();
     // Backdrop covers the full view at its distance, with margin for parallax
     const vh = 2 * SKY_DIST * Math.tan((camera.fov * Math.PI) / 360) * 1.3;
     sky.scale.set(vh * camera.aspect, vh, 1);
+    // Crop the 2:1 sky texture to the view's shape instead of stretching it, so the sun stays round.
+    const rx = Math.min(1, camera.aspect / 2);
+    sky.material.map.repeat.set(rx, 1);
+    sky.material.map.offset.set((1 - rx) / 2, 0);
   }
   resize();
   const ro = new ResizeObserver(resize);
